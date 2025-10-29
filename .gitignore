@@ -1,0 +1,118 @@
+#!/usr/bin/env wolframscript
+(* ::Package:: *)
+
+       Dynamic @ Refresh[NotebookSave[]; DateString[], UpdateInterval -> 120
+    ]
+<<AtomicDensityMatrix`
+
+
+sys=Sublevels[{AtomicState[1,J->1/2,NuclearSpin->3/2]}]
+
+
+system=SelectStates[sys,StateLabel==1&&F==1]
+(DensityMatrix[system])//MatrixForm
+
+
+gI=-0.0009951414;
+gj=2.00233113;
+h=1;
+Ahfs=h*3.41734130545215*10^9;
+hfs=Ahfs*(2);
+HyperfineA[1]=hfs;
+HyperfineA[2]=hfs;
+HyperfineB[2]=hfs;
+BohrMagneton=h*1.399624624*10^6;
+
+Emin1[B_] := (-hfs/(2*(2*3/2 + 1)) - (gI * BohrMagneton * B) - (hfs/2) * Sqrt[1 + (-4*(BohrMagneton * (gj - gI) * B/hfs)/4) + (BohrMagneton * (gj - gI) * B/hfs)^2])
+Ezero[B_] := (-hfs/(2*(2*3/2 + 1)) + (gI * 0 * BohrMagneton * B) - (hfs/2) * Sqrt[1 + (-4*(BohrMagneton*0 * (gj - gI) * B/hfs)/4) + (BohrMagneton * (gj - gI) * B/hfs)^2])
+Eplus1[B_] := (-hfs/(2*(2*3/2 + 1)) + (gI * BohrMagneton * B) - (hfs/2) * Sqrt[1 + (-4*(BohrMagneton*-1 * (gj - gI) * B/hfs)/4) + (BohrMagneton * (gj - gI) * B/hfs)^2])
+
+bValues = Range[0, 15000];
+eminValues = (Emin1) /@ bValues;
+ezeroValues = (Ezero) /@ bValues;
+eplusValues = (Eplus1) /@ bValues;
+
+Plot1 = ListPlot[Transpose[{bValues, eminValues}], PlotStyle -> Red];
+Plot2 = ListPlot[Transpose[{bValues, ezeroValues}], PlotStyle -> Green];
+Plot3 = ListPlot[Transpose[{bValues, eplusValues}], PlotStyle -> Blue];
+
+Legended[Show[Plot1, Plot2, Plot3, Frame -> True, FrameLabel -> {"Magnetic Field", "E"}],SwatchLegend[{Red, Green, Blue}, {"Emin", "Ezero", "Eplus"}]]
+
+
+(*(h=Hamiltonian[system,ElectricField\[Rule]{0,0,E0}]/.E0\[Rule]\[CapitalOmega]/ReducedME[1,{Dipole,1},2])//MatrixForm*)
+(Hz[B_]=DiagonalMatrix[{Emin1[B],Ezero[B],Eplus1[B]}])//MatrixForm
+
+
+
+Series[Hz[B],{B,0,1}]
+
+
+rot=WignerD[1,{0,\[Pi]/2,0}];
+(Hx[B_]=rot\[ConjugateTranspose] . Hz[B] . rot)//N
+Hx[10000];
+
+
+init=InitialConditions[system,DiagonalMatrix[{0,1,0}],0]
+(Dimensions[init])//MatrixForm
+
+(*(Lz=LiouvilleEquation[system,h])//TableForm*)
+(Lx=LiouvilleEquation[system,Hx[2]])//N//TableForm
+
+
+vars = DMVariables[system]
+
+sol=NDSolve[{Lx,init},vars,{t,0,1}]
+
+(*Plot[Evaluate[
+  Re[Subscript[\[Rho], {1, 1, 0}, {1, 1, 0}][t]] /. sol], {t, 0, 100},{B,0,15000}, 
+ PlotRange -> All]
+ sol[10000]*)
+
+
+Plot[Evaluate[{\!\(\*SubscriptBox[\(\[Rho]\), \({1, 1, 1}, {1, 1, 1}\)]\)[t]}/.sol/.{\[CapitalOmega]->1,\[CapitalDelta]->1}],{t,0,200},AxesLabel->{"t","Probability"}]
+
+
+
+
+
+Plot[Evaluate[{Subscript[\[Rho], 1,][t],Subscript[\[Rho], 2,2][t]}/.sol/.{\[CapitalOmega]->1,\[CapitalDelta]->1}],{t,0,10},AxesLabel->{"t","Probability"}]
+
+
+solLz[B][t]
+solLx[B][t]
+
+
+
+Plot[Evaluate[{Subscript[\[Rho], 1,1,1][t],Subscript[\[Rho], 1,1,-1][t]}/.sol/.{\[CapitalOmega]->1,\[CapitalDelta]->1}],{t,0,10},AxesLabel->{"t","Probability"}]
+
+
+Plot[Evaluate[{Subscript[\[Rho], 1,1,1][t],Subscript[\[Rho], 1,1,0][t]},sol[10],AxesLabel->{"t","Probability"}]
+
+
+
+
+(* Define your matrix *)
+matrix = {{a*x^2 + b*x + c, d*x^2 + e*x + f}, {g*x^2 + h*x + i, j*x^2 + k*x + l}};
+
+(* Extract the quadratic part *)
+quadraticPart = Normal[Series[matrix, {x, 0, 1}]]
+
+(* If you want to eliminate any remaining linear terms, you can subtract them *)
+quadraticPart = quadraticPart - Total[CoefficientList[quadraticPart, x, 0]]
+
+(* Simplify the result *)
+quadraticPart = Simplify[quadraticPart]
+
+
+mat1 = {{1, 2, 3}, {4, 5, 6}, {7, 8, 9}};
+mat2 = {{9, 8, 7}, {6, 5, 4}, {3, 2, 1}};
+
+result = mat1 - mat2;
+result
+
+
+mat1 = {{x, x^2}, {x^3, x^4}};
+mat2 = {{2x, 3x^2}, {4x^3, 5x^4}};
+
+result = mat1 - mat2;
+result
